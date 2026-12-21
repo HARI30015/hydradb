@@ -1,3 +1,4 @@
+# Container image verification trigger (no functional change).
 FROM ubuntu:24.04 AS build-base
 
 ARG RUST_VERSION=1.91.0
