@@ -356,7 +356,11 @@ impl QueryCellClient for TestClient {
             .unwrap_or_else(|| self.epoch.load(Ordering::Relaxed));
         if let Some(token) = context.cancellation_token {
             tokio::select! {
-                _ = tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+                // 200ms of fake work against a 50ms runtime limit in the
+                // ceiling test below: the timeout must fire well before the
+                // work finishes, even on a loaded machine where a 5ms timer
+                // once fired after the old 20ms of work had already returned.
+                _ = tokio::time::sleep(std::time::Duration::from_millis(200)) => {}
                 _ = token.cancelled() => return Err(client_query_cancelled()),
             }
         }
@@ -1017,7 +1021,7 @@ async fn service_enforces_server_runtime_ceiling_and_cleans_timed_out_queries() 
         ClientQueryServiceConfig::default()
             .with_required_bearer_token("secret")
             .with_scope_authorizer(Arc::new(authorizer))
-            .with_max_query_runtime_ms(5),
+            .with_max_query_runtime_ms(50),
     )
     .unwrap();
     let session = service
@@ -1035,7 +1039,7 @@ async fn service_enforces_server_runtime_ceiling_and_cleans_timed_out_queries() 
                 "query-oversized-timeout",
                 "MATCH (n {id: 1}) RETURN n.id",
             )
-            .with_timeout_ms(6),
+            .with_timeout_ms(60),
         )
         .await
         .unwrap_err();
@@ -1043,8 +1047,8 @@ async fn service_enforces_server_runtime_ceiling_and_cleans_timed_out_queries() 
         oversized,
         GraphError::AdmissionRejected {
             operation: "client_query_runtime_ms",
-            actual: 6,
-            limit: 5,
+            actual: 60,
+            limit: 50,
         }
     ));
 
@@ -1063,7 +1067,7 @@ async fn service_enforces_server_runtime_ceiling_and_cleans_timed_out_queries() 
         timed_out,
         GraphError::QueryTimeout {
             operation: "client_query_runtime",
-            limit_ms: 5,
+            limit_ms: 50,
             ..
         }
     ));

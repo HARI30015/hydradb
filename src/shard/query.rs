@@ -6654,6 +6654,10 @@ impl QueryBudget {
         self
     }
 
+    // `fetch_update` was renamed `try_update` in Rust 1.95, but this crate's
+    // MSRV is 1.91, so keep the old name (with the deprecation allowed) until
+    // the MSRV is raised.
+    #[allow(deprecated)]
     #[cfg(feature = "opencypher")]
     pub(crate) fn account_result_row(&self, row: &QueryRow) -> Result<()> {
         let Some(limit) = self.max_result_bytes else {

@@ -223,7 +223,7 @@ native-check:
     set -euo pipefail
     pkg-config --exists cypher-parser
     if command -v ldconfig >/dev/null 2>&1; then
-      ldconfig -p | grep -qi libgraphblas
+      ldconfig -p | grep -i libgraphblas > /dev/null
     elif command -v brew >/dev/null 2>&1; then
       test -f "$(brew --prefix suite-sparse)/lib/libgraphblas.dylib"
     else

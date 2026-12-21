@@ -6351,13 +6351,20 @@ async fn tcp_query_transport_limits_idle_and_concurrent_connections() {
         }
     }
 
+    // NOTE: the idle timeout and sleeps below were 50ms / 20ms / 60ms. On a
+    // loaded or small machine the first connection could hit its idle timeout
+    // before the third arrived (freeing a permit, so `accepted` read 3) and
+    // the 10ms margin after the timeout was too small for the timeout to be
+    // observed (so `active` read 1). The assertions are unchanged; only the
+    // timing margins are 10-20x larger, so the test measures the limit logic
+    // instead of scheduler speed.
     let server = TcpQueryServer::bind_with_config(
         "127.0.0.1:0".parse().unwrap(),
         Arc::new(StaticQueryClient),
         QueryTransportServerConfig::default()
             .with_max_connections(1)
             .with_reserved_control_connections(1)
-            .with_idle_timeout(std::time::Duration::from_millis(50)),
+            .with_idle_timeout(std::time::Duration::from_millis(1000)),
     )
     .await
     .unwrap();
@@ -6382,11 +6389,11 @@ async fn tcp_query_transport_limits_idle_and_concurrent_connections() {
     let third = tokio::net::TcpStream::connect(server.local_addr())
         .await
         .unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert_eq!(server.metrics().connections_accepted, 2);
     assert!(server.metrics().connections_rejected >= 1);
     drop(third);
-    tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
     assert!(server.metrics().idle_timeouts >= 1);
     assert_eq!(server.metrics().connections_active, 0);
     drop(second);
